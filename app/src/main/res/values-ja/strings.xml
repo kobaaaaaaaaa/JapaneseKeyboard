@@ -836,8 +836,8 @@
     <string name="qwerty_romaji_english_visibility_summary">キーボード上にローマ字入力と英語入力を切り替えるキー（あa）を表示します</string>
     <string name="qwerty_english_direct_input_preference_title">英語 QWERTY は常に直接入力</string>
     <string name="qwerty_english_direct_input_preference_summary">QWERTY でローマ字入力を使用していないとき、入力候補を表示せず、入力した文字を直接確定します。</string>
-    <string name="qwerty_glide_input_preference_title">英語 QWERTY でグライド入力を使う β</string>
-    <string name="qwerty_glide_input_preference_summary">英語 QWERTY キーボードで、指を滑らせた軌跡から英単語候補を表示します。</string>
+    <string name="qwerty_glide_input_preference_title">QWERTY でグライド入力を使う（英語・ローマ字） β</string>
+    <string name="qwerty_glide_input_preference_summary">QWERTY キーボードで指を滑らせた軌跡から入力します。英語では英単語候補を表示し、ローマ字入力では読み（ひらがな）を入力して変換候補を表示します。</string>
     <string name="qwerty_glide_commit_previous_candidate_on_new_glide_preference_title">次のグライド開始時に前の候補を確定</string>
     <string name="qwerty_glide_commit_previous_candidate_on_new_glide_preference_summary">グライド候補が入力中の状態で次のグライドを開始したとき、候補を置換せず現在の一番目候補を確定します。</string>
     <string name="qwerty_glide_insert_space_after_committing_previous_candidate_preference_title">前のグライド候補の確定後に空白を追加</string>

@@ -880,8 +880,8 @@
     <string name="qwerty_romaji_english_visibility_summary">Show a key (あa) to switch between Romaji input and English input</string>
     <string name="qwerty_english_direct_input_preference_title">Always use direct input in English QWERTY</string>
     <string name="qwerty_english_direct_input_preference_summary">When QWERTY is not in Romaji mode, commit typed characters directly without showing input candidates.</string>
-    <string name="qwerty_glide_input_preference_title">Glide input for English QWERTY β</string>
-    <string name="qwerty_glide_input_preference_summary">Enable word suggestions from sliding gestures on the English QWERTY keyboard.</string>
+    <string name="qwerty_glide_input_preference_title">Glide input for QWERTY (English and romaji) β</string>
+    <string name="qwerty_glide_input_preference_summary">Type by sliding across the QWERTY keyboard. English shows word suggestions; romaji input enters the Japanese reading and shows conversion candidates.</string>
     <string name="qwerty_glide_commit_previous_candidate_on_new_glide_preference_title">Commit previous glide candidate on new glide</string>
     <string name="qwerty_glide_commit_previous_candidate_on_new_glide_preference_summary">When starting a new glide while a glide candidate is composing, commit the current first candidate instead of replacing it.</string>
     <string name="qwerty_glide_insert_space_after_committing_previous_candidate_preference_title">Add space after committing previous glide candidate</string>
