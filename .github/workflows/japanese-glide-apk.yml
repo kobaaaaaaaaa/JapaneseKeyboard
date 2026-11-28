@@ -1,0 +1,88 @@
+name: Japanese Glide APK
+
+# Builds an installable debug APK of the keyboard with Japanese glide (swipe) input,
+# after running the unit tests for the glide code.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - japanese-glide
+
+permissions:
+  contents: read
+
+concurrency:
+  group: japanese-glide-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          log-accepted-android-sdk-licenses: false
+
+      - name: Install Android API 37 and build tools
+        run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0" "ndk;29.0.14206865"
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-glide-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-glide-gradle-
+
+      # Keep the same debug signing key between runs so a new APK can be installed
+      # over the previous one without uninstalling it first.
+      - name: Restore debug signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: japanese-glide-debug-keystore-v1
+
+      - name: Run glide unit tests
+        run: |
+          ./gradlew :app:testLiteFdroidDebugUnitTest \
+            --tests '*JapaneseGlide*' \
+            --tests '*QwertyGlideInputModeResolverTest' \
+            --tests '*QwertyGlideDecoderAccuracyTest' \
+            --stacktrace --no-daemon --max-workers=2
+
+      - name: Build debug APK
+        run: |
+          ./gradlew :app:assembleLiteFdroidDebug \
+            --stacktrace --no-daemon --max-workers=2
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: japanese-glide-apk
+          retention-days: 14
+          if-no-files-found: error
+          path: app/build/outputs/apk/liteFdroid/debug/*.apk
+
+      - name: Upload test report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-report
+          retention-days: 7
+          if-no-files-found: ignore
+          path: app/build/reports/tests/

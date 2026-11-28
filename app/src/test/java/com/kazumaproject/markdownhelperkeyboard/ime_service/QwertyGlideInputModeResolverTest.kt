@@ -26,7 +26,7 @@ class QwertyGlideInputModeResolverTest {
         )
 
         assertTrue(romajiMode)
-        assertFalse(result)
+        assertTrue(result)
     }
 
     @Test
@@ -41,8 +41,8 @@ class QwertyGlideInputModeResolverTest {
     }
 
     @Test
-    fun preferenceOnQwertyActiveRomajiModeDisablesGlideMode() {
-        assertFalse(
+    fun preferenceOnQwertyActiveRomajiModeEnablesJapaneseGlideMode() {
+        assertTrue(
             QwertyGlideInputModeResolver.resolve(
                 qwertyGlideInputPreference = true,
                 isQwertySurfaceActive = true,
@@ -63,7 +63,7 @@ class QwertyGlideInputModeResolverTest {
     }
 
     @Test
-    fun switchingRomajiOffRestoresGlideModeWhenPreferenceIsOn() {
+    fun glideModeStaysOnWhenSwitchingRomajiMode() {
         val romajiOn = QwertyGlideInputModeResolver.resolve(
             qwertyGlideInputPreference = true,
             isQwertySurfaceActive = true,
@@ -75,7 +75,7 @@ class QwertyGlideInputModeResolverTest {
             currentQwertyRomajiModeForSession = false
         )
 
-        assertFalse(romajiOn)
+        assertTrue(romajiOn)
         assertTrue(romajiOff)
     }
 }

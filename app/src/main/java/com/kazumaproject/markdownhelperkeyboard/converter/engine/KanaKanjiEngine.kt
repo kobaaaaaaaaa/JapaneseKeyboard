@@ -719,6 +719,13 @@ class KanaKanjiEngine {
         systemPredictionDictionary = data
     }
 
+    /**
+     * Read-only view of the bundled system dictionary, or null before it has been loaded.
+     * Used to build secondary indexes such as the Japanese glide (swipe) reading index.
+     */
+    fun systemDictionaryOrNull(): TripleDictionaryData? =
+        if (this::systemPredictionDictionary.isInitialized) systemPredictionDictionary else null
+
     private fun assignSingleKanjiDictionary(data: TripleDictionaryData) {
         singleKanjiTangoTrie = data.tangoTrie
         singleKanjiYomiTrie = data.yomiTrie

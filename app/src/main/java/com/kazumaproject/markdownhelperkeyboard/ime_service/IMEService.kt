@@ -260,6 +260,8 @@ import com.kazumaproject.markdownhelperkeyboard.converter.engine.candidateCaseVa
 import com.kazumaproject.markdownhelperkeyboard.converter.engine.KanaKanjiEngine
 import com.kazumaproject.markdownhelperkeyboard.converter.engine.PredictionConfig
 import com.kazumaproject.markdownhelperkeyboard.converter.glide.QwertyGlidePrebuiltDictionaryLoader
+import com.kazumaproject.markdownhelperkeyboard.converter.glide.JapaneseGlideEngine
+import com.kazumaproject.markdownhelperkeyboard.converter.glide.QwertyGlideCandidateProvider
 import com.kazumaproject.markdownhelperkeyboard.converter.ngram.SystemNgramRuntime
 import com.kazumaproject.markdownhelperkeyboard.converter.session.CandidateQueryMode
 import com.kazumaproject.markdownhelperkeyboard.converter.session.ConversionBackend
@@ -2414,6 +2416,7 @@ class IMEService : InputMethodService(), LifecycleOwner, InputConnection,
 
     private var qwertySwitchNumberKeyWithoutNumberPreference: Boolean? = false
     private var qwertyGlideInputCoordinator: QwertyGlideInputCoordinator? = null
+    private val japaneseGlideEngine = JapaneseGlideEngine()
     private var suppressNextQwertyGlideSuggestionRefresh: Boolean = false
     private var currentQwertyGlideCompositionText: String? = null
 
@@ -5191,6 +5194,7 @@ class IMEService : InputMethodService(), LifecycleOwner, InputConnection,
                     kanaKanjiEngine.initializeOptionalDictionaryStateFromCurrentSources()
                 } else {
                     kanaKanjiEngine.applyDictionaryOverrideState(applicationContext)
+                    japaneseGlideEngine.invalidate()
                     englishEngine.reloadDictionariesFromCurrentSources(
                         reader = dictionaryBinaryReader,
                         qwertyGlideInputEnabled = qwertyGlideInputPreference,
@@ -7180,6 +7184,7 @@ class IMEService : InputMethodService(), LifecycleOwner, InputConnection,
         cachedZenzModelPath = null
         qwertyGlideInputCoordinator?.cancelPending()
         englishEngine.cancelQwertyGlideWarmup()
+        japaneseGlideEngine.cancelWarmup()
         clearZenzLiveSlot("onDestroy")
         kanaKanjiEngineActivationJob?.cancel()
         suggestionAdapter?.release()
@@ -11243,9 +11248,41 @@ class IMEService : InputMethodService(), LifecycleOwner, InputConnection,
     }
 
     private fun updateQwertyGlideInputModeOnActiveSurface() {
+        val glideMode = calculateQwertyGlideInputMode()
         getActiveKeyboardSurface()
             ?.qwertyView
-            ?.setQwertyGlideInputMode(calculateQwertyGlideInputMode())
+            ?.setQwertyGlideInputMode(glideMode)
+        if (glideMode && currentQwertyRomajiModeForSession) {
+            warmUpJapaneseGlideIfNeeded()
+        }
+    }
+
+    private fun warmUpJapaneseGlideIfNeeded() {
+        if (japaneseGlideEngine.isReady) return
+        japaneseGlideEngine.warmUpAsync {
+            awaitKanaKanjiEngineOrNull()?.systemDictionaryOrNull()
+        }
+    }
+
+    /** Uses the Japanese (romaji) glide decoder in romaji mode and the English one otherwise. */
+    private val modeAwareQwertyGlideCandidateProvider = object : QwertyGlideCandidateProvider {
+        override suspend fun getGlideCandidates(
+            inputPointers: com.kazumaproject.qwerty_keyboard.glide.QwertyInputPointers,
+            proximityInfo: com.kazumaproject.qwerty_keyboard.glide.QwertyKeyboardProximityInfo,
+            previousText: String,
+            limit: Int
+        ): List<Candidate> {
+            return if (currentQwertyRomajiModeForSession) {
+                if (!japaneseGlideEngine.isReady) warmUpJapaneseGlideIfNeeded()
+                japaneseGlideEngine.getGlideCandidates(
+                    inputPointers, proximityInfo, previousText, limit
+                )
+            } else {
+                englishEngine.getGlideCandidates(
+                    inputPointers, proximityInfo, previousText, limit
+                )
+            }
+        }
     }
 
     private fun updateQwertyOnActiveSurface(block: QWERTYKeyboardView.() -> Unit) {
@@ -25587,14 +25624,18 @@ class IMEService : InputMethodService(), LifecycleOwner, InputConnection,
             val glideCoordinator = qwertyGlideInputCoordinator
                 ?: QwertyGlideInputCoordinator(
                     scope = scope,
-                    candidateProvider = englishEngine,
+                    candidateProvider = modeAwareQwertyGlideCandidateProvider,
                     previousTextProvider = { getPreviousTextForQwertyGlide() },
                     onPreviewCandidates = { candidates ->
                         showQwertyGlideCandidates(candidates, applyFirstCandidate = false)
                     },
                     onFinalCandidates = { candidates ->
                         feverSoftwareOperation {
-                            showQwertyGlideCandidates(candidates, applyFirstCandidate = true)
+                            if (currentQwertyRomajiModeForSession) {
+                                appendJapaneseGlideReading(candidates)
+                            } else {
+                                showQwertyGlideCandidates(candidates, applyFirstCandidate = true)
+                            }
                         }
                     },
                     onGlideStarted = {
@@ -26246,6 +26287,34 @@ class IMEService : InputMethodService(), LifecycleOwner, InputConnection,
                 }
             )
         }
+    }
+
+    /**
+     * Japanese glide: the decoded reading (hiragana) is appended to the composing text as if it
+     * had been typed in romaji, so the regular kana-kanji conversion produces the candidates.
+     */
+    private fun appendJapaneseGlideReading(candidates: List<Candidate>) {
+        if (deferCursorInput { appendJapaneseGlideReading(candidates) }) return
+        endCursorSelectionForInput()
+        if (!currentQwertyRomajiModeForSession) return
+        if (currentInputModeForSession != InputMode.ModeJapanese) return
+        val reading = candidates.firstOrNull()?.string?.takeIf { it.isNotEmpty() } ?: return
+        val currentInput = if (isBunsetsuCursorMoveSessionActive()) {
+            exitBunsetsuCursorMoveSessionToRawInput()
+        } else {
+            inputString.value
+        }
+        val inputForAppend = if (isHenkan.get()) {
+            commitCurrentHenkanForNewInput()
+            ""
+        } else {
+            currentInput
+        }
+        clearDeletedBuffer()
+        refreshEditHistoryUi()
+        fever.noteCharacter()
+        Timber.d("Japanese glide reading: $reading (alternatives=${candidates.drop(1).take(4).map { it.string }})")
+        _inputString.update { inputForAppend + reading }
     }
 
     private fun commitPreviousQwertyGlideCandidateOnNewGlideIfNeeded() {

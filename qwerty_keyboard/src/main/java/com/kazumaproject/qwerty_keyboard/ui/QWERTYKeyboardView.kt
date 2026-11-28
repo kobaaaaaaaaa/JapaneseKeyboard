@@ -1912,7 +1912,8 @@ class QWERTYKeyboardView @JvmOverloads constructor(
     }
 
     private fun handleQwertyGlideTouchEvent(event: MotionEvent): Boolean {
-        if (!qwertyGlideInputMode || romajiModeState.value) {
+        // Romaji mode is allowed too: the IME decodes the stroke into a Japanese reading.
+        if (!qwertyGlideInputMode) {
             return false
         }
         when (event.actionMasked) {
